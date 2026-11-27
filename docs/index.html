@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OmniSinger: Omnilingual Singing Voice Synthesis with Melody Control</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#" class="brand">
+        <span>OmniSinger</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#abstract">Abstract</a>
+        <a href="#method">Method</a>
+        <a href="#demos">Audio Demos</a>
+        <a href="#refinement">SNT Refinement</a>
+        <a href="#bibtex">BibTeX</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-inner">
+      <h1>OmniSinger: Transferring Omnilingual Speech Synthesis Capability to Singing Voice Synthesis with Melody Control</h1>
+      <div class="authors">
+        Minh Vu, Phuoc Pham, Duy An To, Thao Vu, and Thi Thu Trang Nguyen
+      </div>
+      <div class="affiliation">
+        Hanoi University of Science and Technology (HUST), Hanoi, Vietnam
+      </div>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="assets/OmniSinger.pdf" target="_blank" rel="noopener">Paper (PDF)</a>
+        <a class="btn" href="https://github.com/MindVu/OmniSinger" target="_blank" rel="noopener">Code (GitHub)</a>
+        <a class="btn" href="#demos">Audio Samples</a>
+        <a class="btn" href="#refinement">SNT Refinement</a>
+      </div>
+    </div>
+  </section>
+
+  <main>
+    <!-- Abstract & Contributions -->
+    <section id="abstract" class="section">
+      <div class="container">
+        <h2 class="section-title">Abstract</h2>
+        <div class="abstract-box">
+          <p style="margin-top:0;">
+            We present <strong>OmniSinger</strong>, a singing voice synthesis system obtained by adapting <strong>OmniVoice</strong>, a massively multilingual zero-shot text-to-speech model, to score-conditioned singing. We fine-tune it on M4Singer, Opencpop, and GTSinger using <em>word-level score conditioning</em>: each lyric word is paired with its MIDI-note sequence and durations, without phoneme-level score alignment. To compensate for this coarse temporal guidance, a lightweight frozen singing note transcription (SNT) module provides frame-level MIDI-note supervision.
+          </p>
+          <p style="margin-bottom:0;">
+            On the nine seen languages, OmniSinger achieves <strong>81.5%</strong> note accuracy, compared with 80.5% for TCSinger2, and a SingMOS of <strong>4.488</strong>, matching ground truth. It also obtains the highest naturalness and second-highest melody subjective ratings among the evaluated systems. Optional transcription-guided inference refinement further increases note accuracy from <strong>81.5% to 82.9%</strong>. In an omnilingual evaluation covering 30 languages, including <strong>21 unseen languages</strong>, OmniSinger achieves a corpus-level character error rate of <strong>17.2%</strong> and a mean note accuracy of <strong>71.4%</strong> across the 21 unseen languages, demonstrating zero-shot transfer from omnilingual speech synthesis to score-conditioned singing.
+          </p>
+        </div>
+
+        <div class="cards-3">
+          <div class="highlight-card">
+            <span class="stat-chip chip-blue">No Phoneme Alignment</span>
+            <h3>Word-Level Score Conditioning</h3>
+            <p>Each word receives <code>{MIDI:duration_cs}</code> tags summed into OmniVoice's text embedding, keeping its pretrained 600+ language subword tokenizer intact without language-specific G2P.</p>
+          </div>
+          <div class="highlight-card">
+            <span class="stat-chip chip-purple">4L / 512d / 8H SNT</span>
+            <h3>Frozen Frame-Level Supervision</h3>
+            <p>An encoder-only discrete-token SNT Transformer predicts 128-class frame-level MIDI notes from 8&times;25 Hz HiggsAudioV2 tokens, lifting note accuracy from 76.0% to 81.5%.</p>
+          </div>
+          <div class="highlight-card">
+            <span class="stat-chip chip-green">9 Seen + 21 Unseen</span>
+            <h3>Omnilingual Zero-Shot Singing</h3>
+            <p>Retains an arbitrary melody while translating lyrics into unseen languages (e.g., Vietnamese), plus optional SNT-gradient guided re-masking refinement at inference (82.9% note acc.).</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Method -->
+    <section id="method" class="section section-alt">
+      <div class="container">
+        <h2 class="section-title">Method &amp; Architecture</h2>
+        <p class="section-subtitle">
+          OmniSinger fine-tunes OmniVoice's bidirectional masked diffusion Transformer with word-level pitch/duration conditioning and auxiliary frame-level supervision from a frozen SNT module.
+        </p>
+
+        <div class="figure-card">
+          <img src="assets/img/pipeline.png" alt="OmniSinger training pipeline (SNT module and OmniVoice backbone)" />
+          <div class="figure-caption">
+            <strong>Fig. 1. OmniSinger training pipeline.</strong> Left: the discrete-token Singing Note Transcription (SNT) module trained on 8&times;25 Hz HiggsAudioV2 acoustic codebooks to predict 128-class frame-level MIDI notes (<code>L_CE + &lambda;_seg L_seg + &lambda;_dur L_dur</code>). Right: the OmniVoice backbone conditioned on word-level <code>Lyrics{MIDI:dur}</code> tags, supervised jointly by token cross-entropy and the frozen SNT loss.
+          </div>
+        </div>
+
+        <div class="score-box">
+          <div class="score-box-header">
+            <strong>Word-Level Score Representation Example (<code>La Vie En Rose</code>, Control_Group_0000)</strong>
+            <span class="sample-id">Centisecond durations (100 = 1.00s) &middot; Pitch 0 = silence/breath</span>
+          </div>
+          <div class="score-raw">[singing] &lt;silence&gt;{0:36} hold{66:138} me{65:33} close{63:77} and{61:51} hold{58:35} me{65:27} fast{65:109} &lt;silence&gt;{0:44} the{63:25} magic{61:86} spell{55:49} you{64:39} cast{63:114} &lt;silence&gt;{0:39}</div>
+          <div class="note-ribbon" data-score="[singing] <silence>{0:36} hold{66:138} me{65:33} close{63:77} and{61:51} hold{58:35} me{65:27} fast{65:109} <silence>{0:44} the{63:25} magic{61:86} spell{55:49} you{64:39} cast{63:114} <silence>{0:39}"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Audio Demos -->
+    <section id="demos" class="section">
+      <div class="container">
+        <h2 class="section-title">Audio Samples Comparison</h2>
+        <p class="section-subtitle">
+          Compare OmniSinger against Ground Truth, <strong>TCSinger2 (2025)</strong>, <strong>YingMusic-Singer (2026)</strong>, and the <strong>No-SNT ablation</strong> on seen languages (English &amp; Mandarin), and listen to zero-shot cross-lingual melody transfer on an unseen language (<strong>Vietnamese</strong>).
+        </p>
+
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" data-target="panel-en">English (Seen)</button>
+          <button class="tab-btn" data-target="panel-zh">Mandarin (Seen)</button>
+          <button class="tab-btn" data-target="panel-vi">Vietnamese (Unseen)</button>
+          <button class="tab-btn" data-target="panel-all">Show All Languages</button>
+        </div>
+
+        <!-- ENGLISH PANEL -->
+        <div id="panel-en" class="lang-panel active">
+          <!-- en_0000 -->
+          <article class="sample-card">
+            <div class="sample-header">
+              <h3 class="sample-title">English Sample 1 &mdash; La Vie En Rose (Segment 0000)</h3>
+              <span class="sample-id">English_EN-Alto-1_Mixed_Voice_and_Falsetto_la_vie_en_rose_Control_Group_0000</span>
+            </div>
+            <div class="lyrics-block">
+              <strong>Lyrics:</strong> "Hold me close and hold me fast, the magic spell you cast"
+            </div>
+            <details class="score-details">
+              <summary>Show word-level MIDI &amp; duration score</summary>
+              <div class="note-ribbon" data-score="[singing] <silence>{0:36} hold{66:138} me{65:33} close{63:77} and{61:51} hold{58:35} me{65:27} fast{65:109} <silence>{0:44} the{63:25} magic{61:86} spell{55:49} you{64:39} cast{63:114} <silence>{0:39}"></div>
+            </details>
+            <div class="audio-grid">
+              <div class="audio-cell">
+                <div class="cell-label"><span>Ground Truth</span><span class="cell-badge">GTSinger</span></div>
+                <audio controls preload="none" src="assets/audio/en_0000_gt.wav"></audio>
+              </div>
+              <div class="audio-cell">
+                <div class="cell-label"><span>TCSinger2 (2025)</span><span class="cell-badge">Baseline</span></div>
+                <audio controls preload="none" src="assets/audio/en_0000_tcsinger2.wav"></audio>
+              </div>
+              <div class="audio-cell">
+                <div class="cell-label"><span>YingMusic-Singer (2026)</span><span class="cell-badge">Baseline</span></div>
+                <audio controls preload="none" src="assets/audio/en_0000_yingmusic.wav"></audio>
+              </div>
+              <div class="audio-cell">
+                <div class="cell-label"><span>OmniSinger (No SNT)</span><span class="cell-badge">Ablation</span></div>
+                <audio controls preload="none" src="assets/audio/en_0000_nosnt.wav"></audio>
+              </div>
+              <div class="audio-cell ours">
+                <div class="cell-label"><span>OmniSinger (Ours)</span><span class="cell-badge">Proposed</span></div>
+                <audio controls preload="none" src="assets/audio/en_0000_omnisinger.wav"></audio>
+              </div>
+              <div class="audio-cell ours-refine">
+                <div class="cell-label"><span>OmniSinger + Refine (Ours)</span><span class="cell-badge">SNT Guided</span></div>
+                <audio controls preload="none" src="assets/audio/en_0000_refine.wav"></audio>
+              </div>
+            </div>
+          </article>
+
+          <!-- en_0003 -->
+          <article class="sample-card">
+            <div class="sample-header">
+              <h3 class="sample-title">English Sample 2 &mdash; La Vie En Rose (Segment 0003)</h3>
+              <span class="sample-id">English_EN-Alto-1_Mixed_Voice_and_Falsetto_la_vie_en_rose_Control_Group_0003</span>
+            </div>
+            <div class="lyrics-block">
+              <strong>Lyrics:</strong> "When you press me to your heart, I'm in a world apart, a world where roses bloom"
+            </div>
+            <details class="score-details">
+              <summary>Show word-level MIDI &amp; duration score</summary>
+              <div class="note-ribbon" data-score="[singing] when{66:152} you{65:32} press{63:56} me{61:36} to{58:48} your{66:43} heart{65:107} <silence>{0:43} i'm{63:72} in{59:33} a{58:16} world{54:62} apart{63:131} <silence>{0:45} a{61:36} world{58:75} where{54:42} roses{66:76} bloom{66:266} <silence>{0:54}"></div>
+            </details>
+            <div class="audio-grid">
+              <div class="audio-cell">
+                <div class="cell-label"><span>Ground Truth</span><span class="cell-badge">GTSinger</span></div>
+                <audio controls preload="none" src="assets/audio/en_0003_gt.wav"></audio>
+              </div>
+              <div class="audio-cell">
+                <div class="cell-label"><span>TCSinger2 (2025)</span><span class="cell-badge">Baseline</span></div>
+                <audio controls preload="none" src="assets/audio/en_0003_tcsinger2.wav"></audio>
+              </div>
+              <div class="audio-cell">
+                <div class="cell-label"><span>YingMusic-Singer (2026)</span><span class="cell-badge">Baseline</span></div>
+                <audio controls preload="none" src="assets/audio/en_0003_yingmusic.wav"></audio>
+              </div>
+              <div class="audio-cell">
+                <div class="cell-label"><span>OmniSinger (No SNT)</span><span class="cell-badge">Ablation</span></div>
+                <audio controls preload="none" src="assets/audio/en_0003_nosnt.wav"></audio>
+              </div>
+              <div class="audio-cell ours">
+                <div class="cell-label"><span>OmniSinger (Ours)</span><span class="cell-badge">Proposed</span></div>
+                <audio controls preload="none" src="assets/audio/en_0003_omnisinger.wav"></audio>
+              </div>
+              <div class="audio-cell ours-refine">
+                <div class="cell-label"><span>OmniSinger + Refine (Ours)</span><span class="cell-badge">SNT Guided</span></div>
+                <audio controls preload="none" src="assets/audio/en_0003_refine.wav"></audio>
+              </div>
+            </div>
+          </article>
+
+          <!-- en_0006 -->
+          <article class="sample-card">
+            <div class="sample-header">
+              <h3 class="sample-title">English Sample 3 &mdash; La Vie En Rose (Segment 0006)</h3>
+              <span class="sample-id">English_EN-Alto-1_Mixed_Voice_and_Falsetto_la_vie_en_rose_Control_Group_0006</span>
+            </div>
+            <div class="lyrics-block">
+              <strong>Lyrics:</strong> "Give your heart and soul to me, and life will always be la vie en rose"
+            </div>
+            <details class="score-details">
+              <summary>Show word-level MIDI &amp; duration score</summary>
+              <div class="note-ribbon" data-score="[singing] <silence>{0:28} give{66:88} <silence>{0:39} your{65:39} heart{63:70} and{61:29} soul{58:59} to{66:37} me{65:78} <silence>{0:63} and{63:43} life{61:48} will{58:57} always{61:116} be{63:100} <silence>{0:84} la{66:39} vie{66:37} en{66:52} rose{66:143} <silence>{0:101}"></div>
+            </details>
+            <div class="audio-grid">
+              <div class="audio-cell">
+                <div class="cell-label"><span>Ground Truth</span><span class="cell-badge">GTSinger</span></div>
+                <audio controls preload="none" src="assets/audio/en_0006_gt.wav"></audio>
+              </div>
+              <div class="audio-cell">
+                <div class="cell-label"><span>TCSinger2 (2025)</span><span class="cell-badge">Baseline</span></div>
+                <audio controls preload="none" src="assets/audio/en_0006_tcsinger2.wav"></audio>
+              </div>
+              <div class="audio-cell">
+                <div class="cell-label"><span>YingMusic-Singer (2026)</span><span class="cell-badge">Baseline</span></div>
+                <audio controls preload="none" src="assets/audio/en_0006_yingmusic.wav"></audio>
+              </div>
+              <div class="audio-cell">
+                <div class="cell-label"><span>OmniSinger (No SNT)</span><span class="cell-badge">Ablation</span></div>
+                <audio controls preload="none" src="assets/audio/en_0006_nosnt.wav"></audio>
+              </div>
+              <div class="audio-cell ours">
+                <div class="cell-label"><span>OmniSinger (Ours)</span><span class="cell-badge">Proposed</span></div>
+                <audio controls preload="none" src="assets/audio/en_0006_omnisinger.wav"></audio>
+              </div>
+              <div class="audio-cell ours-refine">
+                <div class="cell-label"><span>OmniSinger + Refine (Ours)</span><span class="cell-badge">SNT Guided</span></div>
+                <audio controls preload="none" src="assets/audio/en_0006_refine.wav"></audio>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- MANDARIN PANEL -->
+        <div id="panel-zh" class="lang-panel">
+          <!-- zh_0000 -->
+          <article class="sample-card">
+            <div class="sample-header">
+              <h3 class="sample-title">Mandarin Sample 1 &mdash; 别找我麻烦 (Segment 0000)</h3>
+              <span class="sample-id">Chinese_ZH-Alto-1_Mixed_Voice_and_Falsetto_别找我麻烦_Control_Group_0000</span>
+            </div>
+            <div class="lyrics-block">
+              <strong>Lyrics:</strong> 是故意的吗 是我得罪谁了吗 这一天竟然
+              <div class="lyrics-translation">Translation: "Is it on purpose? Did I offend someone? What a day this turned out to be."</div>
+            </div>
+            <details class="score-details">
+              <summary>Show word-level MIDI &amp; duration score</summary>
+              <div class="note-ribbon" data-score="[singing] 是{61:47} 故{63:49} 意{59:53,56:19} 的{56:58} 吗{62:37,63:32} <breath>{0:27} 是{61:45} 我{63:30} 得{56:38} 罪{56:31} 谁{59:33} 了{61:23} 吗{63:54} <breath>{0:39} 这{61:36} 一{62:29} 天{58:61,54:20} 竟{54:66} 然{60:27,61:28}"></div>
+            </details>
+            <div class="audio-grid">
+              <div class="audio-cell">
+                <div class="cell-label"><span>Ground Truth</span><span class="cell-badge">GTSinger</span></div>
+                <audio controls preload="none" src="assets/audio/zh_0000_gt.wav"></audio>
+              </div>
+              <div class="audio-cell">
+                <div class="cell-label"><span>TCSinger2 (2025)</span><span class="cell-badge">Baseline</span></div>
+                <audio controls preload="none" src="assets/audio/zh_0000_tcsinger2.wav"></audio>
+              </div>
+              <div class="audio-cell">
+                <div class="cell-label"><span>YingMusic-Singer (2026)</span><span class="cell-badge">Baseline</span></div>
+                <audio controls preload="none" src="assets/audio/zh_0000_yingmusic.wav"></audio>
+              </div>
+              <div class="audio-cell">
+                <div class="cell-label"><span>OmniSinger (No SNT)</span><span class="cell-badge">Ablation</span></div>
+                <audio controls preload="none" src="assets/audio/zh_0000_nosnt.wav"></audio>
+              </div>
+              <div class="audio-cell ours">
+                <div class="cell-label"><span>OmniSinger (Ours)</span><span class="cell-badge">Proposed</span></div>
+                <audio controls preload="none" src="assets/audio/zh_0000_omnisinger.wav"></audio>
+              </div>
+              <div class="audio-cell ours-refine">
+                <div class="cell-label"><span>OmniSinger + Refine (Ours)</span><span class="cell-badge">SNT Guided</span></div>
+                <audio controls preload="none" src="assets/audio/zh_0000_refine.wav"></audio>
+              </div>
+            </div>
+          </article>
+
+          <!-- zh_0003 -->
+          <article class="sample-card">
+            <div class="sample-header">
+              <h3 class="sample-title">Mandarin Sample 2 &mdash; 别找我麻烦 (Segment 0003)</h3>
+              <span class="sample-id">Chinese_ZH-Alto-1_Mixed_Voice_and_Falsetto_别找我麻烦_Control_Group_0003</span>
+            </div>
+            <div class="lyrics-block">
+              <strong>Lyrics:</strong> 乌云乌云快走开 你可知道我不常带把伞
+              <div class="lyrics-translation">Translation: "Dark clouds, dark clouds, go away! You know I don't usually carry an umbrella."</div>
+            </div>
+            <details class="score-details">
+              <summary>Show word-level MIDI &amp; duration score</summary>
+              <div class="note-ribbon" data-score="[singing] 乌{63:30} 云{63:29} 乌{63:42} 云{63:30} 快{64:30} 走{63:28} 开{63:48} <breath>{0:40} 你{53:14} 可{63:37} 知{63:35} 道{63:45} 我{63:35} 不{64:32} 常{64:46} 带{62:43} 把{61:30} 伞{61:36,63:81}"></div>
+            </details>
+            <div class="audio-grid">
+              <div class="audio-cell">
+                <div class="cell-label"><span>Ground Truth</span><span class="cell-badge">GTSinger</span></div>
+                <audio controls preload="none" src="assets/audio/zh_0003_gt.wav"></audio>
+              </div>
+              <div class="audio-cell">
+                <div class="cell-label"><span>TCSinger2 (2025)</span><span class="cell-badge">Baseline</span></div>
+                <audio controls preload="none" src="assets/audio/zh_0003_tcsinger2.wav"></audio>
+              </div>
+              <div class="audio-cell">
+                <div class="cell-label"><span>YingMusic-Singer (2026)</span><span class="cell-badge">Baseline</span></div>
+                <audio controls preload="none" src="assets/audio/zh_0003_yingmusic.wav"></audio>
+              </div>
+              <div class="audio-cell">
+                <div class="cell-label"><span>OmniSinger (No SNT)</span><span class="cell-badge">Ablation</span></div>
+                <audio controls preload="none" src="assets/audio/zh_0003_nosnt.wav"></audio>
+              </div>
+              <div class="audio-cell ours">
+                <div class="cell-label"><span>OmniSinger (Ours)</span><span class="cell-badge">Proposed</span></div>
+                <audio controls preload="none" src="assets/audio/zh_0003_omnisinger.wav"></audio>
+              </div>
+              <div class="audio-cell ours-refine">
+                <div class="cell-label"><span>OmniSinger + Refine (Ours)</span><span class="cell-badge">SNT Guided</span></div>
+                <audio controls preload="none" src="assets/audio/zh_0003_refine.wav"></audio>
+              </div>
+            </div>
+          </article>
+
+          <!-- zh_0004 -->
+          <article class="sample-card">
+            <div class="sample-header">
+              <h3 class="sample-title">Mandarin Sample 3 &mdash; 别找我麻烦 (Segment 0004)</h3>
+              <span class="sample-id">Chinese_ZH-Alto-1_Mixed_Voice_and_Falsetto_别找我麻烦_Control_Group_0004</span>
+            </div>
+            <div class="lyrics-block">
+              <strong>Lyrics:</strong> 带把伞 哦 乌云乌云快走开
+              <div class="lyrics-translation">Translation: "Carry an umbrella, oh, dark clouds, dark clouds, go away!"</div>
+            </div>
+            <details class="score-details">
+              <summary>Show word-level MIDI &amp; duration score</summary>
+              <div class="note-ribbon" data-score="[singing] 带{61:52,57:26} 把{57:68} 伞{61:42,62:93} <breath>{0:44} 哦{63:113} <breath>{0:40} 乌{64:37} 云{63:33} 乌{63:35} 云{63:25} 快{63:33} 走{63:23} 开{64:57}"></div>
+            </details>
+            <div class="audio-grid">
+              <div class="audio-cell">
+                <div class="cell-label"><span>Ground Truth</span><span class="cell-badge">GTSinger</span></div>
+                <audio controls preload="none" src="assets/audio/zh_0004_gt.wav"></audio>
+              </div>
+              <div class="audio-cell">
+                <div class="cell-label"><span>TCSinger2 (2025)</span><span class="cell-badge">Baseline</span></div>
+                <audio controls preload="none" src="assets/audio/zh_0004_tcsinger2.wav"></audio>
+              </div>
+              <div class="audio-cell">
+                <div class="cell-label"><span>YingMusic-Singer (2026)</span><span class="cell-badge">Baseline</span></div>
+                <audio controls preload="none" src="assets/audio/zh_0004_yingmusic.wav"></audio>
+              </div>
+              <div class="audio-cell">
+                <div class="cell-label"><span>OmniSinger (No SNT)</span><span class="cell-badge">Ablation</span></div>
+                <audio controls preload="none" src="assets/audio/zh_0004_nosnt.wav"></audio>
+              </div>
+              <div class="audio-cell ours">
+                <div class="cell-label"><span>OmniSinger (Ours)</span><span class="cell-badge">Proposed</span></div>
+                <audio controls preload="none" src="assets/audio/zh_0004_omnisinger.wav"></audio>
+              </div>
+              <div class="audio-cell ours-refine">
+                <div class="cell-label"><span>OmniSinger + Refine (Ours)</span><span class="cell-badge">SNT Guided</span></div>
+                <audio controls preload="none" src="assets/audio/zh_0004_refine.wav"></audio>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- VIETNAMESE PANEL -->
+        <div id="panel-vi" class="lang-panel">
+          <!-- vi_0000 -->
+          <article class="sample-card">
+            <div class="sample-header">
+              <h3 class="sample-title">Vietnamese Sample 1 (Unseen) &mdash; Translated from La Vie En Rose (0000)</h3>
+              <span class="sample-id">Same MIDI melody &amp; timing as en_0000 &middot; Zero-shot unseen language</span>
+            </div>
+            <div class="lyrics-block">
+              <strong>Vietnamese Lyrics:</strong> "Ôm em gần và cầm tay em, phép màu tình anh trao"
+              <div class="lyrics-translation">Original English: "Hold me close and hold me fast, the magic spell you cast"</div>
+            </div>
+            <details class="score-details">
+              <summary>Show word-level MIDI &amp; duration score (identical melody to English 0000)</summary>
+              <div class="note-ribbon" data-score="[singing] <silence>{0:36} ôm{66:138} em{65:33} gần{63:77} và{61:51} cầm{58:35} tay{65:27} em{65:109} <silence>{0:44} phép{63:25} màu{61:86} tình{55:49} anh{64:39} trao{63:114} <silence>{0:39}"></div>
+            </details>
+            <div class="audio-grid">
+              <div class="audio-cell">
+                <div class="cell-label"><span>Original Melody Reference</span><span class="cell-badge">English GT</span></div>
+                <audio controls preload="none" src="assets/audio/en_0000_gt.wav"></audio>
+              </div>
+              <div class="audio-cell unsupported">
+                <div class="cell-label"><span>TCSinger2 / YingMusic</span><span class="cell-badge">Unsupported</span></div>
+                <div class="unsupported-msg">Not supported &mdash; Vietnamese is absent from singing training corpora (unseen language).</div>
+              </div>
+              <div class="audio-cell ours">
+                <div class="cell-label"><span>OmniSinger (Ours)</span><span class="cell-badge">Zero-Shot</span></div>
+                <audio controls preload="none" src="assets/audio/vi_0000_omnisinger.wav"></audio>
+              </div>
+              <div class="audio-cell ours-refine">
+                <div class="cell-label"><span>OmniSinger + Refine (Ours)</span><span class="cell-badge">SNT Guided</span></div>
+                <audio controls preload="none" src="assets/audio/vi_0000_refine.wav"></audio>
+              </div>
+            </div>
+          </article>
+
+          <!-- vi_0003 -->
+          <article class="sample-card">
+            <div class="sample-header">
+              <h3 class="sample-title">Vietnamese Sample 2 (Unseen) &mdash; Translated from La Vie En Rose (0003)</h3>
+              <span class="sample-id">Same MIDI melody &amp; timing as en_0003 &middot; Zero-shot unseen language</span>
+            </div>
+            <div class="lyrics-block">
+              <strong>Vietnamese Lyrics:</strong> "Khi anh ôm chặt em vào tim, em trong một cõi riêng, một nơi ngàn hoa nở"
+              <div class="lyrics-translation">Original English: "When you press me to your heart, I'm in a world apart, a world where roses bloom"</div>
+            </div>
+            <details class="score-details">
+              <summary>Show word-level MIDI &amp; duration score (identical melody to English 0003)</summary>
+              <div class="note-ribbon" data-score="[singing] khi{66:152} anh{65:32} ôm{63:56} chặt{61:36} em{58:48} vào{66:43} tim{65:107} <silence>{0:43} em{63:72} trong{59:33} một{58:16} cõi{54:62} riêng{63:131} <silence>{0:45} một{61:36} nơi{58:75} ngàn{54:42} hoa{66:76} nở{66:266} <silence>{0:54}"></div>
+            </details>
+            <div class="audio-grid">
+              <div class="audio-cell">
+                <div class="cell-label"><span>Original Melody Reference</span><span class="cell-badge">English GT</span></div>
+                <audio controls preload="none" src="assets/audio/en_0003_gt.wav"></audio>
+              </div>
+              <div class="audio-cell unsupported">
+                <div class="cell-label"><span>TCSinger2 / YingMusic</span><span class="cell-badge">Unsupported</span></div>
+                <div class="unsupported-msg">Not supported &mdash; Vietnamese is absent from singing training corpora (unseen language).</div>
+              </div>
+              <div class="audio-cell ours">
+                <div class="cell-label"><span>OmniSinger (Ours)</span><span class="cell-badge">Zero-Shot</span></div>
+                <audio controls preload="none" src="assets/audio/vi_0003_omnisinger.wav"></audio>
+              </div>
+              <div class="audio-cell ours-refine">
+                <div class="cell-label"><span>OmniSinger + Refine (Ours)</span><span class="cell-badge">SNT Guided</span></div>
+                <audio controls preload="none" src="assets/audio/vi_0003_refine.wav"></audio>
+              </div>
+            </div>
+          </article>
+
+          <!-- vi_0006 -->
+          <article class="sample-card">
+            <div class="sample-header">
+              <h3 class="sample-title">Vietnamese Sample 3 (Unseen) &mdash; Translated from La Vie En Rose (0006)</h3>
+              <span class="sample-id">Same MIDI melody &amp; timing as en_0006 &middot; Zero-shot unseen language</span>
+            </div>
+            <div class="lyrics-block">
+              <strong>Vietnamese Lyrics:</strong> "Trao cho em cả tâm hồn anh, và đời sẽ mãi là giấc mơ màu hồng"
+              <div class="lyrics-translation">Original English: "Give your heart and soul to me, and life will always be la vie en rose"</div>
+            </div>
+            <details class="score-details">
+              <summary>Show word-level MIDI &amp; duration score (identical melody to English 0006)</summary>
+              <div class="note-ribbon" data-score="[singing] <silence>{0:28} trao{66:88} <silence>{0:39} cho{65:39} em{63:70} cả{61:29} tâm{58:59} hồn{66:37} anh{65:78} <silence>{0:63} và{63:43} đời{61:48} sẽ{58:57} mãi{61:116} là{63:100} <silence>{0:84} giấc{66:39} mơ{66:37} màu{66:52} hồng{66:143} <silence>{0:101}"></div>
+            </details>
+            <div class="audio-grid">
+              <div class="audio-cell">
+                <div class="cell-label"><span>Original Melody Reference</span><span class="cell-badge">English GT</span></div>
+                <audio controls preload="none" src="assets/audio/en_0006_gt.wav"></audio>
+              </div>
+              <div class="audio-cell unsupported">
+                <div class="cell-label"><span>TCSinger2 / YingMusic</span><span class="cell-badge">Unsupported</span></div>
+                <div class="unsupported-msg">Not supported &mdash; Vietnamese is absent from singing training corpora (unseen language).</div>
+              </div>
+              <div class="audio-cell ours">
+                <div class="cell-label"><span>OmniSinger (Ours)</span><span class="cell-badge">Zero-Shot</span></div>
+                <audio controls preload="none" src="assets/audio/vi_0006_omnisinger.wav"></audio>
+              </div>
+              <div class="audio-cell ours-refine">
+                <div class="cell-label"><span>OmniSinger + Refine (Ours)</span><span class="cell-badge">SNT Guided</span></div>
+                <audio controls preload="none" src="assets/audio/vi_0006_refine.wav"></audio>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- SNT Refinement Showcase -->
+    <section id="refinement" class="section section-alt">
+      <div class="container">
+        <h2 class="section-title">SNT-Gradient Guided Inference-Time Refinement</h2>
+        <p class="section-subtitle">
+          After initial 32-step decoding, the frozen SNT module identifies off-pitch note segments (<code>|m&#770;_t &minus; m&#772;_t| &gt; &tau;</code>, &tau;=2 semitones), re-masks all 8 codebooks across those contiguous segments, and refills them using confidence-ordered decoding at temperature 0.3 biased by first-order SNT pitch-loss gradients.
+        </p>
+
+        <!-- Refinement 1: run_one.py showcase -->
+        <div class="refine-card">
+          <div class="sample-header">
+            <h3 class="sample-title">Case 1: English <em>La Vie En Rose</em> (Falsetto Score)</h3>
+            <span class="sample-id">run_one.py showcase &middot; 199 frames re-masked</span>
+          </div>
+          <div class="refine-audio-row">
+            <div class="audio-cell">
+              <div class="cell-label"><span>Before Refinement (Initial 32-step decode)</span><span class="cell-badge">Pre-Refine</span></div>
+              <audio controls preload="none" src="assets/audio/showcase_before.wav"></audio>
+            </div>
+            <div class="audio-cell ours-refine">
+              <div class="cell-label"><span>After SNT-Gradient Guided Refinement</span><span class="cell-badge">Post-Refine</span></div>
+              <audio controls preload="none" src="assets/audio/showcase_after.wav"></audio>
+            </div>
+          </div>
+          <div class="plots-grid">
+            <figure class="plot-box">
+              <img src="assets/img/diag_showcase.png" alt="SNT Pitch Refinement Trajectory (English Showcase)" loading="lazy" />
+              <figcaption><strong>Pitch Contour Alignment:</strong> Expected MIDI score (blue), SNT prediction before refinement (dashed orange), and SNT prediction after refinement (green). Red shading marks re-masked segments.</figcaption>
+            </figure>
+            <figure class="plot-box">
+              <img src="assets/img/mel_showcase.png" alt="Mel Spectrogram Before vs After Refinement (English Showcase)" loading="lazy" />
+              <figcaption><strong>Mel-Spectrogram Comparison:</strong> Unmasked frames remain stable (mean |&Delta;| = 0.43 dB), while re-masked regions shift harmonic structure toward the target pitch (mean |&Delta;| = 8.06 dB).</figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <!-- Refinement 2: Vietnamese unseen -->
+        <div class="refine-card">
+          <div class="sample-header">
+            <h3 class="sample-title">Case 2: Vietnamese (Unseen Language) Translated <em>La Vie En Rose</em> (<code>vi_0000</code>)</h3>
+            <span class="sample-id">201 / 225 frames re-masked</span>
+          </div>
+          <div class="refine-audio-row">
+            <div class="audio-cell ours">
+              <div class="cell-label"><span>Before Refinement (OmniSinger)</span><span class="cell-badge">Pre-Refine</span></div>
+              <audio controls preload="none" src="assets/audio/vi_0000_omnisinger.wav"></audio>
+            </div>
+            <div class="audio-cell ours-refine">
+              <div class="cell-label"><span>After SNT-Gradient Guided Refinement</span><span class="cell-badge">Post-Refine</span></div>
+              <audio controls preload="none" src="assets/audio/vi_0000_refine.wav"></audio>
+            </div>
+          </div>
+          <div class="plots-grid">
+            <figure class="plot-box">
+              <img src="assets/img/diag_vi.png" alt="SNT Pitch Refinement Trajectory (Vietnamese vi_0000)" loading="lazy" />
+              <figcaption><strong>Vietnamese Pitch Trajectory:</strong> Note segments deviating &gt; 2 semitones are re-masked and aligned to the target English <em>La Vie En Rose</em> melody.</figcaption>
+            </figure>
+            <figure class="plot-box">
+              <img src="assets/img/mel_vi.png" alt="Mel Spectrogram Before vs After Refinement (Vietnamese vi_0000)" loading="lazy" />
+              <figcaption><strong>Spectrogram Difference:</strong> Re-masked frames show targeted F0 harmonic shifts (mean |&Delta;| = 5.13 dB vs. 0.67 dB outside re-masked spans).</figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <!-- Refinement 3: English Control_Group_0000 -->
+        <div class="refine-card">
+          <div class="sample-header">
+            <h3 class="sample-title">Case 3: English (Seen Language) <em>La Vie En Rose</em> (<code>en_0000</code>)</h3>
+            <span class="sample-id">207 / 225 frames re-masked</span>
+          </div>
+          <div class="plots-grid">
+            <figure class="plot-box">
+              <img src="assets/img/diag_en.png" alt="SNT Pitch Refinement Trajectory (English en_0000)" loading="lazy" />
+              <figcaption><strong>English Pitch Trajectory:</strong> Alignment on <code>English_EN-Alto-1_Mixed_Voice_and_Falsetto_la_vie_en_rose_Control_Group_0000</code>.</figcaption>
+            </figure>
+            <figure class="plot-box">
+              <img src="assets/img/mel_en.png" alt="Mel Spectrogram Before vs After Refinement (English en_0000)" loading="lazy" />
+              <figcaption><strong>Spectrogram Difference:</strong> Targeted harmonic adjustments in re-masked frames (mean |&Delta;| = 7.05 dB vs. 0.81 dB elsewhere).</figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BibTeX -->
+    <section id="bibtex" class="section section-alt">
+      <div class="container">
+        <h2 class="section-title">Citation</h2>
+        <div class="bibtex-wrap">
+          <button class="copy-btn" id="copy-bib">Copy BibTeX</button>
+          <pre class="score-raw" id="bibtex-code">@article{vu2026omnisinger,
+  title={OmniSinger: Transferring Omnilingual Speech Synthesis Capability to Singing Voice Synthesis with Melody Control},
+  author={Vu, Minh and Pham, Phuoc and To, Duy An and Vu, Thao and Nguyen, Thi Thu Trang},
+  year={2026}
+}</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    OmniSinger Demo &middot; Hanoi University of Science and Technology (HUST) &middot;
+    <a href="https://github.com/MindVu/OmniSinger" target="_blank" rel="noopener">GitHub Repository</a>
+  </footer>
+
+  <script>
+    // 1. Convert {midi:dur_cs} text strings into readable musical note ribbons
+    (function renderNoteRibbons() {
+      const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+      function midiToName(m) {
+        if (m <= 0) return "Rest";
+        const octave = Math.floor(m / 12) - 1;
+        return NOTE_NAMES[m % 12] + octave;
+      }
+
+      document.querySelectorAll(".note-ribbon[data-score]").forEach((el) => {
+        const raw = el.getAttribute("data-score").replace(/^\[singing\]\s*/i, "");
+        const tokenRe = /([^\s{}]+)\{([^}]+)\}/g;
+        let match;
+        while ((match = tokenRe.exec(raw)) !== null) {
+          const word = match[1];
+          const pairs = match[2].split(",").map((s) => s.trim().split(":").map(Number));
+          const isRest = word.startsWith("<") && word.endsWith(">");
+          const pill = document.createElement("span");
+          pill.className = "note-pill" + (isRest ? " rest" : "");
+
+          const wordEl = document.createElement("span");
+          wordEl.className = "note-word";
+          wordEl.textContent = isRest ? word.replace(/[<>]/g, "") : word;
+
+          const metaEl = document.createElement("span");
+          metaEl.className = "note-meta";
+          metaEl.textContent = pairs
+            .map(([p, d]) => `${isRest ? "0" : `${midiToName(p)}(${p})`} · ${(d / 100).toFixed(2)}s`)
+            .join(" / ");
+
+          pill.appendChild(wordEl);
+          pill.appendChild(metaEl);
+          el.appendChild(pill);
+        }
+      });
+    })();
+
+    // 2. Language tabs
+    (function initTabs() {
+      const buttons = document.querySelectorAll(".tab-btn");
+      const panels = document.querySelectorAll(".lang-panel");
+      buttons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          buttons.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          const target = btn.getAttribute("data-target");
+          if (target === "panel-all") {
+            panels.forEach((p) => p.classList.add("active"));
+          } else {
+            panels.forEach((p) => p.classList.toggle("active", p.id === target));
+          }
+        });
+      });
+    })();
+
+    // 3. Auto-pause other audio players when one starts playing
+    (function initAudioExclusivity() {
+      const players = Array.from(document.querySelectorAll("audio"));
+      players.forEach((player) => {
+        player.addEventListener("play", () => {
+          players.forEach((other) => {
+            if (other !== player && !other.paused) {
+              other.pause();
+            }
+          });
+        });
+      });
+    })();
+
+    // 4. Copy BibTeX button
+    (function initCopyBibtex() {
+      const btn = document.getElementById("copy-bib");
+      const code = document.getElementById("bibtex-code");
+      if (!btn || !code) return;
+      btn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(code.textContent);
+          btn.textContent = "Copied!";
+          setTimeout(() => { btn.textContent = "Copy BibTeX"; }, 1800);
+        } catch (err) {
+          btn.textContent = "Select & Ctrl+C";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
