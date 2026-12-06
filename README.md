@@ -10,7 +10,7 @@
   <img src="docs/assets/img/omnisinger.jpg" alt="OmniSinger" width="95%">
 </p>
 
-Inference codebase and interactive audio demo for **OmniSinger**, which adapts [OmniVoice](https://github.com/k2-fsa/OmniVoice) to score-conditioned singing voice synthesis using word-level `{MIDI:duration}` tags and optional SNT-gradient guided inference-time pitch refinement.
+Inference codebase and interactive audio demo for **OmniSinger**, which adapts [OmniVoice](https://github.com/k2-fsa/OmniVoice) to score-conditioned singing voice synthesis using word-level `{MIDI:duration}` tags.
 
 > If you find **OmniSinger** helpful, please give this repository a **star** on GitHub and **like** the [Hugging Face model](https://huggingface.co/mindvu/OmniSinger)!
 
@@ -20,15 +20,15 @@ Inference codebase and interactive audio demo for **OmniSinger**, which adapts [
 
 ```text
 OmniSinger/
-├── omnivoice/                  # Inference package (model, SNT refinement, audio/text utils, CLI)
+├── omnivoice/                  # Inference package (model, audio/text utils, CLI)
 │   ├── __init__.py
 │   ├── models/
-│   │   ├── omnivoice.py        # OmniVoice/OmniSinger model & SNT-gradient refinement
-│   │   └── svt_model.py        # Discrete-token SNT model & score tag parser
+│   │   ├── omnivoice.py        # OmniVoice/OmniSinger model
+│   │   └── svt_model.py        # Score tag parser & helpers
 │   ├── utils/                  # Audio, duration, language map, text, voice design helpers
 │   └── cli/                    # CLI entry points (infer, infer_batch, demo)
 ├── example_run.py              # Minimal inference example (mindvu/OmniSinger)
-├── run_one.py                  # Single-sample inference + SNT refinement & diagnostic plots
+├── run_one.py                  # Single-sample inference & diagnostic plots
 ├── pyproject.toml              # Package installation metadata
 └── docs/                       # GitHub Pages demo website (https://mindvu.github.io/OmniSinger/)
 ```
@@ -95,22 +95,7 @@ audio = model.generate(
 sf.write("out.wav", audio[0], 24000)
 ```
 
-### With SNT-Gradient Guided Inference Refinement (`run_one.py`)
-
-Pass `svt_refine=True` and `svt_checkpoint_path` to `model.generate(...)` to re-mask and regenerate off-pitch note segments (`|m̂_t − m̄_t| > τ`) using the frozen SNT module:
-
-```python
-audio = model.generate(
-    text=text,
-    duration=duration,
-    svt_refine=True,
-    svt_checkpoint_path="path/to/svt_step8000.pt",
-    svt_pitch_distance_threshold=2.0,
-    svt_refine_steps=32,
-    svt_guidance_scale=1.0,
-    postprocess_output=False,
-)
-```
+### CLI Inference
 
 You can also run the installed CLI (`omnivoice-infer`) after `pip install -e .`:
 
