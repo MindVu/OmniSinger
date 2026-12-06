@@ -1,7 +1,8 @@
 # OmniSinger: Transferring Omnilingual Speech Synthesis Capability to Singing Voice Synthesis with Melody Control
 
 <p align="center">
-  <a href="https://mindvu.github.io/OmniSinger/"><strong>Live Demo Page</strong></a> ·
+  <a href="https://mindvu.github.io/OmniSinger/"><strong>Demo page</strong></a> ·
+  <a href="https://huggingface.co/mindvu/OmniSinger"><strong>Hugging Face</strong></a> ·
   <a href="docs/assets/OmniSinger.pdf"><strong>Paper (PDF)</strong></a>
 </p>
 
@@ -10,6 +11,8 @@
 </p>
 
 Inference codebase and interactive audio demo for **OmniSinger**, which adapts [OmniVoice](https://github.com/k2-fsa/OmniVoice) to score-conditioned singing voice synthesis using word-level `{MIDI:duration}` tags and optional SNT-gradient guided inference-time pitch refinement.
+
+> If you find **OmniSinger** helpful, please give this repository a **star** on GitHub and **like** the [Hugging Face model](https://huggingface.co/mindvu/OmniSinger)!
 
 ---
 
